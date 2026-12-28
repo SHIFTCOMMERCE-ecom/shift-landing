@@ -2134,86 +2134,142 @@ rm.addEventListener('change',()=>render(performance.now()));resize();render(100)
 })();
 </script>
 <script type="text/plain" data-fx>/*WAVE*/(()=>{
-// Lưới "Change how people buy" tràn viền: sóng trượt từ dòng chữ (phải) sang trái khi cuộn tới, rồi theo con chuột.
+// Lưới "Change how people buy" tràn viền: sóng trượt từ phải sang trái khi cuộn tới, rồi theo con chuột.
 // Ô lưới luôn vuông; số cột, số hàng tính theo kích thước khung nên khung rộng hay hẹp đều cân hai bên.
+// Phía sau mặt sóng, các đường ngang dồn thành phễu 8 tầng: miệng rộng bên phải (Chiến lược), đầu hẹp bên trái (Tăng trưởng).
+// Khẩu hiệu "CHANGE HOW PEOPLE BUY." chạy theo mặt sóng; đi qua tầng nào thì nhãn tầng đó hiện.
+// Hiện đủ 8 tầng thì phễu duỗi phẳng thành các đường ngang, nhãn nằm giữa các đường.
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const st=document.createElement('style');
-st.textContent='.cover canvas.wv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:crosshair}.cover.wvon img{visibility:hidden}';
+st.textContent='.cover canvas.wv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:crosshair}.cover.wvon img{visibility:hidden}'
++'.cover .flow.wvf{position:absolute;inset:0;margin:0;display:block;pointer-events:none}'
++'.cover .flow.wvf span{position:absolute;left:0;top:0;margin:0;padding:0!important;border:0!important;background:none!important;color:#ece7da;text-align:center;line-height:1.25;transition:none!important;will-change:opacity,transform}'
++'.cover .flow.wvf span:last-child{color:var(--acc)}';
 document.head.appendChild(st);
 const sm=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
-const q=x=>x*x,sp=u=>u>20?u:Math.log1p(Math.exp(u));
-const TXT='CHANGE HOW PEOPLE BUY.';
+const q=x=>x*x,sp=u=>u>20?u:Math.log1p(Math.exp(u)),lerp=(a,b,t)=>a+(b-a)*t;
+const TXT='CHANGE HOW PEOPLE BUY.',LA=.62;// độ đậm tối đa của nhãn (khẩu hiệu luôn sáng nhất)
 function init(fig){
   if(fig.dataset.wave)return;fig.dataset.wave='1';
   const c=document.createElement('canvas');c.className='wv';c.setAttribute('aria-hidden','true');fig.appendChild(c);
+  // Đưa dải giai đoạn vào trong khung (chữ vẫn nằm trong DOM cho máy tìm kiếm và trình đọc màn hình)
+  let fl=fig.nextElementSibling;if(fl&&fl.classList.contains('flow')){fl.classList.add('wvf');fig.appendChild(fl)}else fl=null;
+  const B=fl?[...fl.children]:[];B.forEach(b=>{b.textContent=b.textContent.replace(/^\u2192\s*/,'')});
   const g=c.getContext('2d');let W=0,H=0,D=1,vis=false,raf=0,hover=false;
   let L={};// bố cục tính lại khi đổi kích thước
-  const s={fx:1.1,cy:.5},t={fx:1.1,cy:.5};
+  const s={fx:1.1,cy:.5},t={fx:1.1,cy:.5};let fz=0;// fz: mức duỗi phẳng của phễu (0 = phễu, 1 = đường ngang)
   function layout(){
     const pad=Math.max(20,Math.min(W*.05,72));
     const NR=Math.max(9,Math.min(19,Math.round(H*.8/(W<600?27:34))+1));
-    const cell=H*.8/(NR-1),gy0=(H-cell*(NR-1))/2;
+    const cell=H*.8/(NR-1),gy0=(H-cell*(NR-1))/2,gy1=gy0+cell*(NR-1);
     const gx0=pad,gx1=W-pad;
+    const TY=gy0+cell*(Math.floor((NR-1)/2)+.5);// đường giữa phễu, khẩu hiệu chạy trên đường này
     const fs=Math.max(11,Math.min(18,W*.0125));
     g.font='400 '+fs+'px Inter, system-ui, sans-serif';
-    const lines=W<600?['CHANGE HOW','PEOPLE BUY.']:[TXT];// màn hẹp: hai dòng để lưới còn chỗ
-    const tw=Math.max(...lines.map(x=>g.measureText(x).width+x.length*fs*.06));
-    const nv=Math.max(4,Math.floor((gx1-tw-gx0-cell)/cell));// cột dọc dừng trước vùng chữ
-    const CX=[];for(let i=0;i<=nv;i++)CX.push(gx0+i*cell);
+    const tw=g.measureText(TXT).width+TXT.length*fs*.06;
+    const fx0=gx0+cell,fx1=gx1-cell*.5;// thân phễu: hẹp ở fx0, rộng ở fx1
+    const n=B.length||1,seg=(fx1-fx0)/n;
+    // Nhãn: cỡ chữ theo khổ, được xuống dòng; rộng tối đa gần hai tầng vì nhãn so le trên dưới
+    const bfs=Math.max(9.5,Math.min(13,W*.0095));
+    B.forEach(b=>{b.style.font='600 '+bfs+'px Inter, system-ui, sans-serif';b.style.letterSpacing='.1em';b.style.whiteSpace='normal';b.style.width='auto';b.style.maxWidth=Math.max(40,Math.min(seg*1.75,cell*6))+'px'});
+    const bw=B.map(b=>b.offsetWidth),bhs=B.map(b=>b.offsetHeight);const lh=Math.max(0,...bhs);
+    const hmax=(gy1-gy0)/2,bt=Math.min(.1*H,hmax*.3);
+    const sh=fs*.75;// nửa chiều cao khẩu hiệu
+    const hN=sh+lh+8+bt;// đầu hẹp: đủ chỗ cho khẩu hiệu ở giữa và nhãn trên dưới
+    const NV=Math.max(4,Math.floor((gx1-tw-gx0-cell)/cell));// cột dọc dừng trước chỗ khẩu hiệu nằm lúc đầu
+    const CX=[];for(let i=0;i<=NV;i++)CX.push(gx0+i*cell);
     const RY=[];for(let j=0;j<NR;j++)RY.push(gy0+j*cell);
-    const TY=gy0+cell*(Math.floor((NR-1)/2)+.5);// giữa hai đường ngang
-    const tx0=gx1-tw;
-    const rest=Math.max(.3,Math.min(.75,(tx0-(W<600?.2:.28)*H)/W));// tư thế nghỉ giống ảnh gốc
-    L={gx0,gx1,cell,CX,RY,TY,tx0,fs,rest,lines,gy0,gy1:gy0+cell*(NR-1)};
+    // Tầng i tính từ phải: Chiến lược ở miệng rộng, Tăng trưởng ở đầu hẹp
+    const P=B.map((b,i)=>({cx:fx1-seg*(i+.5),w:bw[i],h:bhs[i],side:i%2?1:-1}));
+    const lx=P.length?Math.min(...P.map(p=>p.cx-p.w/2)):fx0;
+    const fxAll=Math.max(.05,(lx-.05*H)/W),fxEnd=Math.max(.02,fxAll-.02);// qua fxAll: đủ 8 tầng, phễu bắt đầu duỗi phẳng
+    const rest=Math.max(.3,Math.min(.75,(gx1-tw-.28*H)/W));
+    const mt=Math.floor((NR-1)/2)+1,mb=NR-mt,edge=Math.max(6,H*.025);
+    L={mt,mb,edge,gx0,gx1,cell,CX,RY,TY,fs,tw,sh,rest,gy0,gy1,hmax,bt,hN,fx0,fx1,seg,P,fxAll,fxEnd,lh};
   }
+  const uf=x=>Math.min(1,Math.max(0,(x-L.fx0)/(L.fx1-L.fx0)));
+  const hw=x=>lerp(L.hN,L.hmax*.82,Math.pow(uf(x),1.25));// nửa chiều cao phễu: hẹp trái, rộng phải
+  const ramp=x=>sm(L.fx0-L.seg*.9,L.fx0+L.seg*.15,x);// bên trái đầu hẹp: các đường trả về lưới
+  const th=x=>Math.min(L.bt,hw(x)*.5);// độ dày thành phễu
   const front=y=>{const yn=y/H,on=sm(1.1,.8,s.fx);return s.fx*W-.16*H*sm(1.1,.75,s.fx)*Math.exp(-q((yn-s.cy)/.26))+.03*H*Math.sin((yn-s.cy)*7)*on};
+  const ripple=(x,y,f)=>.012*H*Math.exp(-q((x-f)/(.05*H)))*Math.sin((y/H-s.cy)*22)*sm(1.1,.85,s.fx);
+  // Vùng lưới trước mặt sóng: gợn như mặt biển (thị trường chưa có trật tự); sát mặt sóng thì lặng dần
+  let T=0,lastDraw=0;
+  const sea=(x,f)=>RM?0:1-sm(f-.24*H,f-.03*H,x);
+  const wx=(x,y)=>{const k=34/L.cell;return L.cell*.17*(.55*Math.sin(y*.022*k+T*.8+x*.008*k)+.45*Math.sin((x*.6+y)*.012*k-T*.55))};
+  const wy=(x,y)=>{const k=34/L.cell;return L.cell*.3*(.55*Math.sin(x*.018*k-T*.95+y*.006*k)+.3*Math.sin((x-y*.5)*.01*k+T*.65)+.15*Math.sin(x*.05*k+y*.03*k-T*1.6))};
   function draw(){
     if(!W)return;g.setTransform(D,0,0,D,0,0);g.fillStyle='#1b1b1a';g.fillRect(0,0,W,H);
     g.strokeStyle='#ece7da';g.lineWidth=Math.max(1,Math.min(1.6,H/420));g.lineJoin='round';
-    const ww=.085*H,on=sm(1.1,.8,s.fx),{CX,RY,TY,gx0,gx1,gy0,gy1}=L;
+    const ww=.085*H,on=sm(1.1,.8,s.fx),{CX,RY,TY,gx0,gx1,gy0,gy1}=L,open=sm(1.05,.72,s.fx),FN=L.P.length>0;
+    const flat=FN?sm(0,1,fz):0,fun=1-flat;// phễu duỗi phẳng sau khi hiện đủ 8 tầng
     // Đường dọc: dồn về mặt sóng và đan chéo; cột bị quét quá xa thì mờ dần
     for(const xi of CX){
       const u0=(front(H/2)-xi)/ww,a=Math.min(1,Math.max(0,(u0+5)/3));if(a<=.02)continue;
       const ph=Math.max(0,Math.min(1,1-u0/4));
       g.globalAlpha=a;g.beginPath();
-      for(let k=0;k<=56;k++){const y=gy0+(gy1-gy0)*k/56,f=front(y)+on*ph*.05*H*Math.sin((y/H-s.cy)*6+xi/H*9),X=f-ww*sp((f-xi)/ww);k?g.lineTo(X,y):g.moveTo(X,y)}
+      for(let k=0;k<=40;k++){const y=gy0+(gy1-gy0)*k/40,f=front(y)+on*ph*.05*H*Math.sin((y/H-s.cy)*6+xi/H*9),X=f-ww*sp((f-xi)/ww),a2=sea(X,f),X2=X+a2*wx(X,y),Y2=y+a2*wy(X,y);k?g.lineTo(X2,Y2):g.moveTo(X2,Y2)}
       g.stroke();
     }
     g.globalAlpha=1;
-    // Đường ngang: mở ra quanh dòng chữ sau khi sóng đi qua
-    const open=sm(1.05,.75,s.fx),n=Math.max(48,Math.round((gx1-gx0)/14));
+    // Đường ngang: sau mặt sóng dồn thành phễu; 3 đường gần tâm làm thành phễu, các đường còn lại phủ kín tới mép khung
+    const n=Math.max(56,Math.round((gx1-gx0)/14));
     for(const y0 of RY){
-      const f=front(y0);g.beginPath();
+      const d=y0-TY,ad=Math.abs(d),sg=Math.sign(d)||1,f=front(y0);g.beginPath();
       for(let k=0;k<=n;k++){
-        const x=gx0+(gx1-gx0)*k/n;
-        let dy=Math.sign(y0-TY)*.05*H*open*Math.exp(-q((y0-TY)/(.075*H)))*sm(f-.01*H,f+.14*H,x);
-        dy+=.012*H*Math.exp(-q((x-f)/(.05*H)))*Math.sin((y0/H-s.cy)*22)*sm(1.1,.85,s.fx);
-        k?g.lineTo(x,y0+dy):g.moveTo(x,y0+dy);
+        const x=gx0+(gx1-gx0)*k/n,rev=open*sm(f-.01*H,f+.16*H,x);
+        let y;
+        if(FN){const h=hw(x),b=th(x),m=sg<0?L.mt:L.mb,E=sg<0?TY-L.edge:H-L.edge-TY,kk=Math.round(ad/L.cell-.5),nw=Math.min(3,m-1);
+          const tg=kk<nw?(h-b)+b*kk/Math.max(1,nw-1):h+(E-h)*(kk-nw+1)/Math.max(1,m-nw);y=TY+sg*lerp(ad,tg,rev*ramp(x)*fun)}
+        else y=y0+sg*.05*H*open*Math.exp(-q(d/(.075*H)))*sm(f-.01*H,f+.14*H,x);
+        y+=ripple(x,y0,f)+sea(x,f)*wy(x,y0);
+        k?g.lineTo(x,y):g.moveTo(x,y);
       }
       g.stroke();
     }
-    // Dòng chữ chỉ hiện khi sóng đã rời hẳn vùng chữ
-    g.globalAlpha=sm(L.tx0-.02*H,L.tx0-.14*H,front(TY));
-    if(g.globalAlpha>0){
-      g.fillStyle='#f4f1e8';g.font='400 '+L.fs+'px Inter, system-ui, sans-serif';
-      try{g.letterSpacing=(L.fs*.06).toFixed(2)+'px'}catch(e){}
-      g.textAlign='right';g.textBaseline='middle';const lh=L.fs*1.45,n0=(L.lines.length-1)/2;L.lines.forEach((x,i)=>g.fillText(x,gx1,TY+(i-n0)*lh));
+    const fT=front(TY);
+    if(FN){
+      // Vách ngăn giữa các tầng (mờ dần khi phễu duỗi phẳng)
+      g.globalAlpha=.4*fun;if(g.globalAlpha>.01){g.beginPath();
+      for(let i=1;i<L.P.length;i++){const x=L.fx1-L.seg*i,a=open*sm(fT-.01*H,fT+.16*H,x);if(a<.05)continue;
+        const h=hw(x),b=th(x),in0=h-b;g.moveTo(x,TY-in0);g.lineTo(x,TY-in0+b*.25*a);g.moveTo(x,TY+in0);g.lineTo(x,TY+in0-b*.25*a)}
+      g.stroke()}g.globalAlpha=1;
+      // Nhãn: hiện khi khẩu hiệu (mặt sóng) đi qua; tách khỏi đường giữa ra vị trí so le, khi phễu phẳng thì nằm giữa hai đường kẻ
+      L.P.forEach((p,i)=>{const b=B[i],a=RM?1:open*sm(p.cx-p.w*.3,p.cx-p.w/2-.07*H,fT);
+        const inner=hw(p.cx)-th(p.cx),need=L.sh+p.h/2+5,off=Math.max(need,Math.min(inner*.5,inner-p.h/2-4));
+        const offF=L.cell*(Math.ceil((need)/L.cell-.01)||1);// vị trí khi phẳng: giữa hai đường ngang gần nhất
+        const o=lerp(off,offF,flat),y=TY+p.side*o*(.65+.35*sm(0,1,a))+ripple(p.cx,TY+p.side*o,fT)*1.5,x=p.cx+(1-a)*.04*H;
+        b.style.setProperty('opacity',(a*LA*(i===L.P.length-1?1.2:1)).toFixed(3),'important');
+        b.style.setProperty('transform','translate('+(x-p.w/2).toFixed(1)+'px,'+(y-p.h/2).toFixed(1)+'px) scale('+(.92+.08*a).toFixed(3)+')','important')});
     }
+    // Khẩu hiệu chạy theo mặt sóng trên đường giữa, sáng nhất
+    const sx=Math.min(gx1-L.tw,Math.max(gx0,fT+.07*H));
+    g.globalAlpha=1;
+    g.fillStyle='#fffdf5';g.font='500 '+L.fs+'px Inter, system-ui, sans-serif';
+    try{g.letterSpacing=(L.fs*.06).toFixed(2)+'px'}catch(e){}
+    g.textAlign='left';g.textBaseline='middle';g.fillText(TXT,sx,TY+ripple(sx,TY,fT));
     g.globalAlpha=1;
   }
   function tick(){
-    raf=0;const k=RM?1:.11;s.fx+=(t.fx-s.fx)*k;s.cy+=(t.cy-s.cy)*k;draw();
-    if(vis&&(Math.abs(t.fx-s.fx)>.0006||Math.abs(t.cy-s.cy)>.0008))raf=requestAnimationFrame(tick);
+    raf=0;T=performance.now()/1000;const k=RM?1:.11;s.fx+=(t.fx-s.fx)*k;s.cy+=(t.cy-s.cy)*k;
+    // Hiện đủ 8 tầng thì phễu tự duỗi phẳng; sóng lùi lại bên phải thì phễu hiện lại
+    const fzT=!B.length?0:s.fx<L.fxAll?1:s.fx>L.fxAll+.03?0:fz>.5?1:0;fz=RM?fzT:fz+(fzT-fz)*.045;if(Math.abs(fzT-fz)<.002)fz=fzT;
+    const busy=Math.abs(t.fx-s.fx)>.0006||Math.abs(t.cy-s.cy)>.0008||fz!==fzT;
+    if(busy||T*1000-lastDraw>=32){lastDraw=T*1000;draw()}// chỉ còn mặt nước chuyển động: vẽ khoảng 30 khung/giây
+    const seaOn=!RM&&front(H/2)-L.gx0>.12*H;// còn vùng biển thì mặt nước chạy liên tục
+    if(vis&&(seaOn||busy))raf=requestAnimationFrame(tick);
   }
   const kick=()=>{if(!raf&&vis)raf=requestAnimationFrame(tick)};
   function size(){const r=fig.getBoundingClientRect();if(!r.width)return;D=Math.min(2,devicePixelRatio||1);W=r.width;H=r.height;c.width=Math.round(W*D);c.height=Math.round(H*D);layout();if(!hover)byScroll(true);draw()}
-  // Chưa rê chuột: sóng chạy theo vị trí cuộn (vào màn hình = mép phải, khung tới giữa màn hình = tư thế nghỉ)
+  // Chưa rê chuột: sóng chạy theo vị trí cuộn. Vào màn hình = mép phải, khung tới giữa màn hình = tư thế nghỉ,
+  // cuộn tiếp thì sóng đi hết sang trái: hiện đủ 8 tầng rồi phễu duỗi phẳng (điện thoại không có chuột vẫn thấy đủ).
   function byScroll(quiet){
     if(hover||!W)return;const r=fig.getBoundingClientRect(),vh=innerHeight;
-    const p=RM?1:Math.min(1,Math.max(0,(vh-r.top)/(vh*.55+r.height*.35)));
-    t.fx=1.1-p*(1.1-L.rest);t.cy=.5;if(!quiet)kick();
+    const p=RM?2:Math.max(0,(vh-r.top)/(vh*.55+r.height*.35));
+    const end=B.length?L.fxEnd:L.rest;
+    t.fx=p<=1?1.1-p*(1.1-L.rest):L.rest-Math.min(1,(p-1)/.45)*(L.rest-end);t.cy=.5;if(!quiet)kick();
   }
-  c.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;if(!hover&&!e.movementX&&!e.movementY)return;/* bỏ sự kiện giả khi trang cuộn dưới con trỏ đứng yên */hover=true;const r=c.getBoundingClientRect();t.fx=Math.min(.97,Math.max(.12,(e.clientX-r.left)/r.width));t.cy=Math.min(.82,Math.max(.18,(e.clientY-r.top)/r.height));kick()},{passive:true});
+  c.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;if(!hover&&!e.movementX&&!e.movementY)return;/* bỏ sự kiện giả khi trang cuộn dưới con trỏ đứng yên */hover=true;const r=c.getBoundingClientRect();t.fx=Math.min(.97,Math.max(Math.min(.12,(L.fxEnd||.12)),(e.clientX-r.left)/r.width));t.cy=Math.min(.82,Math.max(.18,(e.clientY-r.top)/r.height));kick()},{passive:true});
   c.addEventListener('pointerleave',()=>{hover=false;byScroll()},{passive:true});
   addEventListener('scroll',()=>{if(vis)byScroll()},{passive:true});
   new IntersectionObserver(es=>{vis=es[0].isIntersecting;if(vis){byScroll();kick()}}).observe(fig);
