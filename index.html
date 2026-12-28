@@ -729,7 +729,7 @@ html:has(#film[open]){overflow:hidden}
 .hero .chain div{background:#eeefeb99;min-width:0;letter-spacing:.057em;font-size:clamp(9px,.73vw,12px);padding:15px 10px}
 .hero .chain div:last-child,.hero .chain div.on{background:var(--acc);color:#141414}
 .hero .chain .on small{color:#141414}
-#rj.roaming .rbw,#rj.roaming svg{pointer-events:none!important}
+#rj.roaming svg:not(.rb){pointer-events:none}
 html.inFilm #cr2{visibility:hidden;pointer-events:none}
 @media(min-width:881px) and (max-width:1100px){
  #view .hero .wrap{padding-inline:3.8vw;column-gap:2.1vw}
@@ -1903,12 +1903,23 @@ const TIPS=[
  {id:"tool",sec:()=>secBy("Giải pháp"),text:"Muốn biết quảng cáo của bạn đang lời hay lỗ? Tính ROAS hòa vốn trong 1 phút.",cta:"Mở công cụ",act:()=>{const s=secBy("Công cụ");s&&s.scrollIntoView({behavior:RM.matches?"auto":"smooth"})}},
  {id:"case",sec:()=>secBy("Dự án"),text:"Muốn xem cách tiếp cận cho đúng ngành hàng của bạn?",cta:"Chọn ngành hàng",href:"#industries"},
  {id:"call",sec:()=>secBy("FAQ")||secBy("Góc nhìn"),text:"Cần trao đổi nhanh? Gọi thẳng cho đội SHIFT.",cta:"Gọi 0354 593 523",href:"tel:+84354593523"}];
+const MENU=[
+ {t:"Xem phim 60 giây",act:()=>{const b=Q("#view .heroFilm .ffBtn")||Q("#view .heroFilm .play3");const f=Q("#view .heroFilm");f&&f.scrollIntoView({behavior:RM.matches?"auto":"smooth",block:"center"});b&&setTimeout(()=>b.click(),RM.matches?0:450)}},
+ {t:"Tính ROAS hòa vốn",act:()=>{const s=secBy("Công cụ");s&&scrollTo({top:s.getBoundingClientRect().top+scrollY-(innerWidth<=1100?64:72),behavior:RM.matches?"auto":"smooth"})}},
+ {t:"Giải pháp theo mục tiêu",href:"#solutions"},
+ {t:"Chọn theo ngành hàng",href:"#industries"},
+ {t:"Gọi 0354 593 523",href:"tel:+84354593523",hot:1}];
+const HINT={id:"hint",sec:()=>document.body,text:"Mình là robot dẫn đường của SHIFT. Bấm vào mình bất cứ lúc nào để mở lối tắt.",cta:"Mở lối tắt",act:()=>setTimeout(showMenu,40)};
+let hintT=0;
 function secBy(l){for(const s of document.querySelectorAll("#view>section")){const t=(Q(".label",s)||{}).textContent||"";if(t.trim()===l)return s}return null}
 function layer(){if(L)return;L=mk("div");L.id="rj";document.body.appendChild(L);const h=mk("div");L.appendChild(h);
  rs=ShiftRobot.mount(h,{label:"Robot SHIFT, người dẫn đường. Nhấn để xem gợi ý."});rs.dataset.keep=1;rs._vis=1;
- rs.addEventListener("click",()=>{if(mode==="dock"){const t=avail(true);t&&showTip(t,true)}});
+ rs.setAttribute("aria-haspopup","true");rs.setAttribute("aria-expanded","false");rs.setAttribute("title","Mở lối tắt");
+ L.insertAdjacentHTML("beforeend",'<i class="rping" aria-hidden="true"></i>');if(SS.get("shift_rb_used"))L.classList.add("used");
+ rs.addEventListener("click",()=>{if(tip.classList.contains("on")&&tipCur&&tipCur.menu){hideTip();return}showMenu()});
+ const cs=mk("style");cs.textContent="#rj.roaming .rbw,#rj .rbw{cursor:pointer;pointer-events:auto}#rj.roaming .rbw svg.rb,#rj .rbw svg.rb{pointer-events:auto}#rj .rping{position:absolute;left:50%;top:52%;width:64%;aspect-ratio:1;border:2px solid #C6F432;border-radius:50%;translate:-50% -50%;opacity:0;pointer-events:none}#rj.roaming:not(.used) .rping{animation:rping 2.6s ease-out infinite}@keyframes rping{0%{opacity:.75;scale:.62}100%{opacity:0;scale:1.3}}#rtip.menu{display:block;width:min(290px,calc(100vw - 24px));max-width:none}#rtip.menu p{margin:0 26px 10px 0}#rtip .rmn .mi span{flex:none}#rtip .rmn{display:grid;gap:6px}#rtip .rmn .mi{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;background:#ffffff10;color:#f4f4f1;border:1px solid #ffffff22;border-radius:10px;padding:10px 12px;font:600 13px/1.2 Inter,system-ui,sans-serif;text-align:left;cursor:pointer;text-decoration:none}#rtip .rmn .mi:hover{background:#ffffff26}#rtip .rmn .mi.hot{background:#C6F432;color:#141413;border-color:#C6F432}#rtip .rmn .mi.hot:hover{background:#fff}#rtip.menu::after{display:none}@media(prefers-reduced-motion:reduce){#rj .rping{animation:none!important}}";document.head.appendChild(cs);
  tip=mk("div");tip.id="rtip";tip.setAttribute("role","status");tip.setAttribute("aria-live","polite");document.body.appendChild(tip);
- tip.addEventListener("click",e=>{const x=e.target.closest(".x");if(x){SS.set("shift_tips_off","1");hideTip();return}const g=e.target.closest(".go");if(g&&tipCur&&tipCur.act){tipCur.act();hideTip()}else if(e.target.closest("a"))hideTip()});
+ tip.addEventListener("click",e=>{const x=e.target.closest(".x");if(x){if(!(tipCur&&tipCur.menu))SS.set("shift_tips_off","1");hideTip();return}const mi=e.target.closest("button.mi");if(mi){const it=MENU[+mi.dataset.i];hideTip();it&&it.act&&it.act();return}const g=e.target.closest(".go");if(g&&tipCur&&tipCur.act){tipCur.act();hideTip()}else if(e.target.closest("a"))hideTip()});
  addEventListener("keydown",e=>{if(e.key==="Escape"&&tip.classList.contains("on"))hideTip()})}
 function measure(){if(!hero||!L||RM.matches)return;const W=innerWidth,H=innerHeight,mob=MOB.matches,sy=scrollY,top=W<=1100?64:72,vh=H-top;
  const rw=mob?Math.min(W*.24,126):cl(W*.155,150,230);L.style.setProperty("--rw",rw+"px");const rh=rw*1.25;
@@ -1939,13 +1950,22 @@ const kick=()=>{if(!raf)raf=requestAnimationFrame(frame)};
 function vis(s){if(!s)return 0;const r=s.getBoundingClientRect();return Math.max(0,Math.min(r.bottom,innerHeight)-Math.max(r.top,0))/innerHeight}
 function avail(force){if(SS.get("shift_tips_off")&&!force)return null;const mm=Q("#mm");if(mm&&mm.classList.contains("open"))return null;
  for(const t of TIPS){const s=t.sec();if(vis(s)>=.35&&(!t.ok||t.ok())&&(force||!SS.get("shift_tip_"+t.id)))return t}return null}
-function tipTick(now){if(tip.classList.contains("on")){const s=tipCur&&tipCur.sec();if(!s||vis(s)<.15||now>tipT)hideTip();return}
+function tipTick(now){if(!tip.classList.contains("on")&&!SS.get("shift_rb_hint")&&!SS.get("shift_tips_off")&&!SS.get("shift_rb_used")){if(!hintT)hintT=now;if(now-hintT>1400){SS.set("shift_rb_hint","1");showTip(HINT,false)}return}
+ if(tip.classList.contains("on")){const s=tipCur&&tipCur.sec();if(!s||vis(s)<.15||now>tipT)hideTip();return}
  const t=avail(false);if(!t){seenT={};return}if(!seenT[t.id]){seenT={[t.id]:now};return}if(now-seenT[t.id]>1000)showTip(t,false)}
-function showTip(t,force){tipCur=t;SS.set("shift_tip_"+t.id,"1");tipT=performance.now()+(force?12000:(M.mob?6000:9000));
+function dockPos(){if(!M.rw)return;tip.style.top="auto";if(M.mob){tip.style.right=(M.rw*M.ds+22)+"px";tip.style.bottom="14px"}else{tip.style.right="22px";tip.style.bottom=(M.rh*M.ds+32)+"px"}}
+function showMenu(){const r=rs.getBoundingClientRect(),W=innerWidth,H=innerHeight;
+ tipCur={id:"menu",menu:1,sec:()=>document.body};tipT=performance.now()+20000;
+ tip.innerHTML=`<p>Mình là robot SHIFT. Bạn muốn xem gì?</p><div class="rmn">${MENU.map((m,i)=>m.href?`<a class="mi${m.hot?" hot":""}" href="${m.href}">${m.t}<span aria-hidden="true">→</span></a>`:`<button type="button" class="mi" data-i="${i}">${m.t}<span aria-hidden="true">→</span></button>`).join("")}</div><button type="button" class="x" aria-label="Đóng lối tắt">×</button>`;
+ tip.classList.add("on","menu");tip.style.right=Math.max(12,W-r.right+r.width*.05)+"px";
+ if(r.top>300){tip.style.top="auto";tip.style.bottom=Math.max(12,H-r.top+8)+"px"}else{tip.style.bottom="auto";tip.style.top=Math.min(H-320,r.bottom+8)+"px"}
+ rs.setAttribute("aria-expanded","true");L.classList.add("used");SS.set("shift_rb_used","1");const f=tip.querySelector(".mi");f&&f.focus({preventScroll:true});
+ if(!rs._busy){rs._busy=1;rs.dataset.s="active";setTimeout(()=>{rs.dataset.s="idle";rs._busy=0;zone=""},900)}}
+function showTip(t,force){tip.classList.remove("menu");dockPos();tipCur=t;SS.set("shift_tip_"+t.id,"1");tipT=performance.now()+(force?12000:(M.mob?6000:9000));
  const act=t.href?`<a href="${t.href}">${t.cta} →</a>`:`<button type="button" class="go">${t.cta} →</button>`;
  tip.innerHTML=`<p>${t.text}</p>${act}<button type="button" class="x" aria-label="Tắt gợi ý của robot">×</button>`;tip.classList.add("on");
  if(!rs._busy){rs._busy=1;rs.dataset.s="active";setTimeout(()=>{rs.dataset.s="idle";rs._busy=0;zone=""},900)}}
-function hideTip(){if(tip)tip.classList.remove("on");tipCur=null}
+function hideTip(){if(tip){tip.classList.remove("on","menu");rs&&rs.setAttribute("aria-expanded","false")}tipCur=null}
 /* dựng trên mỗi lần vào trang chủ */
 function build(){const v=Q("#view");hero=Q(".hero",v);if(!hero){if(L)L.classList.remove("on");hideTip();st=null;M={};return}
  if(hero.dataset.rj)return;hero.dataset.rj=1;st=Q(".jy2",v);
@@ -2140,6 +2160,7 @@ rm.addEventListener('change',()=>render(performance.now()));resize();render(100)
 // Khẩu hiệu "CHANGE HOW PEOPLE BUY." chạy theo mặt sóng; đi qua tầng nào thì nhãn tầng đó hiện.
 // Hiện đủ 8 tầng thì phễu duỗi phẳng thành các đường ngang, nhãn nằm giữa các đường.
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const MOUSE=matchMedia('(hover: hover) and (pointer: fine)').matches;// máy có chuột: chuột kéo sóng; điện thoại: cuộn kéo sóng
 const st=document.createElement('style');
 st.textContent='.cover canvas.wv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:crosshair}.cover.wvon img{visibility:hidden}'
 +'.cover .flow.wvf{position:absolute;inset:0;margin:0;display:block;pointer-events:none}'
@@ -2157,7 +2178,7 @@ function init(fig){
   const B=fl?[...fl.children]:[];B.forEach(b=>{b.textContent=b.textContent.replace(/^\u2192\s*/,'')});
   const g=c.getContext('2d');let W=0,H=0,D=1,vis=false,raf=0,hover=false;
   let L={};// bố cục tính lại khi đổi kích thước
-  const s={fx:1.1,cy:.5},t={fx:1.1,cy:.5};let fz=0;// fz: mức duỗi phẳng của phễu (0 = phễu, 1 = đường ngang)
+  const s={fx:1.1,cy:.5},t={fx:1.1,cy:.5};let fz=0,ev=0,gS=0,lock=false,swept=false,lastY=scrollY;// fz: mức duỗi phẳng; ev: mức hiện nhãn; lock: đã neo ở trạng thái cuối
   function layout(){
     const pad=Math.max(20,Math.min(W*.05,72));
     const NR=Math.max(9,Math.min(19,Math.round(H*.8/(W<600?27:34))+1));
@@ -2230,16 +2251,17 @@ function init(fig){
     const fT=front(TY);
     if(FN){
       // Vách ngăn giữa các tầng (mờ dần khi phễu duỗi phẳng)
-      g.globalAlpha=.4*fun;if(g.globalAlpha>.01){g.beginPath();
+      g.globalAlpha=.4*fun*ev;if(g.globalAlpha>.01){g.beginPath();
       for(let i=1;i<L.P.length;i++){const x=L.fx1-L.seg*i,a=open*sm(fT-.01*H,fT+.16*H,x);if(a<.05)continue;
         const h=hw(x),b=th(x),in0=h-b;g.moveTo(x,TY-in0);g.lineTo(x,TY-in0+b*.25*a);g.moveTo(x,TY+in0);g.lineTo(x,TY+in0-b*.25*a)}
       g.stroke()}g.globalAlpha=1;
       // Nhãn: hiện khi khẩu hiệu (mặt sóng) đi qua; tách khỏi đường giữa ra vị trí so le, khi phễu phẳng thì nằm giữa hai đường kẻ
-      L.P.forEach((p,i)=>{const b=B[i],a=RM?1:open*sm(p.cx-p.w*.3,p.cx-p.w/2-.07*H,fT);
+      L.P.forEach((p,i)=>{const b=B[i],a=RM?1:ev*open*sm(p.cx-p.w*.3,p.cx-p.w/2-.07*H,fT);
         const inner=hw(p.cx)-th(p.cx),need=L.sh+p.h/2+5,off=Math.max(need,Math.min(inner*.5,inner-p.h/2-4));
         const offF=L.cell*(Math.ceil((need)/L.cell-.01)||1);// vị trí khi phẳng: giữa hai đường ngang gần nhất
         const o=lerp(off,offF,flat),y=TY+p.side*o*(.65+.35*sm(0,1,a))+ripple(p.cx,TY+p.side*o,fT)*1.5,x=p.cx+(1-a)*.04*H;
-        b.style.setProperty('opacity',(a*LA*(i===L.P.length-1?1.2:1)).toFixed(3),'important');
+        const e=gS?T-gS:-1,gl=e<0?0:sm(0,.35,e)*(1-sm(.6+i*.14,1.15+i*.14,e)),base=LA*(i===L.P.length-1?1.2:1);// sáng bừng rồi tắt dần từ phải sang trái
+        b.style.setProperty('opacity',(a*(base+(1-base)*gl)).toFixed(3),'important');b.style.textShadow=gl>.02?'0 0 '+(14*gl).toFixed(1)+'px rgba(198,244,50,'+(.6*gl).toFixed(2)+')':'';
         b.style.setProperty('transform','translate('+(x-p.w/2).toFixed(1)+'px,'+(y-p.h/2).toFixed(1)+'px) scale('+(.92+.08*a).toFixed(3)+')','important')});
     }
     // Khẩu hiệu chạy theo mặt sóng trên đường giữa, sáng nhất
@@ -2254,7 +2276,10 @@ function init(fig){
     raf=0;T=performance.now()/1000;const k=RM?1:.11;s.fx+=(t.fx-s.fx)*k;s.cy+=(t.cy-s.cy)*k;
     // Hiện đủ 8 tầng thì phễu tự duỗi phẳng; sóng lùi lại bên phải thì phễu hiện lại
     const fzT=!B.length?0:s.fx<L.fxAll?1:s.fx>L.fxAll+.03?0:fz>.5?1:0;fz=RM?fzT:fz+(fzT-fz)*.045;if(Math.abs(fzT-fz)<.002)fz=fzT;
-    const busy=Math.abs(t.fx-s.fx)>.0006||Math.abs(t.cy-s.cy)>.0008||fz!==fzT;
+    // Trước khi người xem kéo sóng: chỉ có khẩu hiệu, chưa hiện nhãn tầng nào
+    const evT=RM||lock||swept||(!MOUSE&&s.fx<L.rest-.03)?1:0;ev=RM?evT:ev+(evT-ev)*.08;if(Math.abs(evT-ev)<.003)ev=evT;
+    if(!lock)gS=0;else if(!gS&&!RM&&fz===1&&fzT===1)gS=T;const glowOn=gS&&T-gS<1.15+B.length*.14+.1;
+    const busy=glowOn||Math.abs(t.fx-s.fx)>.0006||Math.abs(t.cy-s.cy)>.0008||fz!==fzT||ev!==evT;
     if(busy||T*1000-lastDraw>=32){lastDraw=T*1000;draw()}// chỉ còn mặt nước chuyển động: vẽ khoảng 30 khung/giây
     const seaOn=!RM&&front(H/2)-L.gx0>.12*H;// còn vùng biển thì mặt nước chạy liên tục
     if(vis&&(seaOn||busy))raf=requestAnimationFrame(tick);
@@ -2263,15 +2288,27 @@ function init(fig){
   function size(){const r=fig.getBoundingClientRect();if(!r.width)return;D=Math.min(2,devicePixelRatio||1);W=r.width;H=r.height;c.width=Math.round(W*D);c.height=Math.round(H*D);layout();if(!hover)byScroll(true);draw()}
   // Chưa rê chuột: sóng chạy theo vị trí cuộn. Vào màn hình = mép phải, khung tới giữa màn hình = tư thế nghỉ,
   // cuộn tiếp thì sóng đi hết sang trái: hiện đủ 8 tầng rồi phễu duỗi phẳng (điện thoại không có chuột vẫn thấy đủ).
+  // Đã kéo được 80% quãng đường: sóng tự chạy nốt sang trái rồi neo ở trạng thái cuối
+  const LOCK=.8,prog=fx=>(.97-fx)/(.97-L.fxEnd);
+  function doLock(){if(lock||!B.length)return;lock=true;t.fx=L.fxEnd;t.cy=.5;kick()}
   function byScroll(quiet){
-    if(hover||!W)return;const r=fig.getBoundingClientRect(),vh=innerHeight;
-    const p=RM?2:Math.max(0,(vh-r.top)/(vh*.55+r.height*.35));
+    if(!W)return;const r=fig.getBoundingClientRect(),vh=innerHeight;
+    if(lock){t.fx=L.fxEnd;t.cy=.5;if(!quiet)kick();return}// cuộn xuống hay rê chuột đều giữ nguyên
+    if(RM&&B.length){doLock();return}// giảm chuyển động: hiện sẵn trạng thái cuối
+    if(hover)return;
+    const p=RM?2:Math.min(MOUSE?1:9,Math.max(0,(vh-r.top)/(vh*.55+r.height*.35)));
     const end=B.length?L.fxEnd:L.rest;
-    t.fx=p<=1?1.1-p*(1.1-L.rest):L.rest-Math.min(1,(p-1)/.45)*(L.rest-end);t.cy=.5;if(!quiet)kick();
+    t.fx=p<=1?1.1-p*(1.1-L.rest):L.rest-Math.min(1,(p-1)/.45)*(L.rest-end);t.cy=.5;
+    if(p>1&&B.length&&(L.rest-t.fx)/(L.rest-end)>=LOCK)doLock();
+    if(!quiet)kick();
   }
-  c.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;if(!hover&&!e.movementX&&!e.movementY)return;/* bỏ sự kiện giả khi trang cuộn dưới con trỏ đứng yên */hover=true;const r=c.getBoundingClientRect();t.fx=Math.min(.97,Math.max(Math.min(.12,(L.fxEnd||.12)),(e.clientX-r.left)/r.width));t.cy=Math.min(.82,Math.max(.18,(e.clientY-r.top)/r.height));kick()},{passive:true});
+  // Cuộn ngược lên tới khi khung gần rời màn hình phía dưới: đặt lại từ đầu
+  function resetCheck(){const y=scrollY,up=y<lastY;lastY=y;if(!lock&&!swept)return;const r=fig.getBoundingClientRect();
+    if(up&&r.top>innerHeight*.6){lock=false;swept=false;hover=false;byScroll()}}
+  c.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;if(!hover&&!e.movementX&&!e.movementY)return;/* bỏ sự kiện giả khi trang cuộn dưới con trỏ đứng yên */if(lock)return;hover=true;const r=c.getBoundingClientRect();t.fx=Math.min(.97,Math.max(Math.min(.12,(L.fxEnd||.12)),(e.clientX-r.left)/r.width));t.cy=Math.min(.82,Math.max(.18,(e.clientY-r.top)/r.height));
+    if(t.fx<L.rest-.03)swept=true;if(prog(t.fx)>=LOCK)doLock();kick()},{passive:true});
   c.addEventListener('pointerleave',()=>{hover=false;byScroll()},{passive:true});
-  addEventListener('scroll',()=>{if(vis)byScroll()},{passive:true});
+  addEventListener('scroll',()=>{resetCheck();if(vis)byScroll()},{passive:true});
   new IntersectionObserver(es=>{vis=es[0].isIntersecting;if(vis){byScroll();kick()}}).observe(fig);
   new ResizeObserver(size).observe(fig);
   size();fig.classList.add('wvon');
